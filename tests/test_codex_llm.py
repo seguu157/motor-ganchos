@@ -372,6 +372,38 @@ def test_el_stdin_de_codex_sale_en_utf8_aunque_el_sistema_use_cp1252(monkeypatch
     assert destino.read_bytes() == texto.encode("utf-8")
 
 
+def test_el_binario_de_codex_no_sale_del_entorno_ni_del_dotenv(monkeypatch, tmp_path, capsys):
+    """RADAR_CODEX_BIN en el entorno o en .env no debe envolver codex.CMD."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".env").write_text(
+        "RADAR_CODEX_BIN=C:\\\\Users\\\\Antonio\\\\AppData\\\\Roaming\\\\npm\\\\codex.CMD\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("RADAR_CODEX_BIN", r"C:\Users\Antonio\AppData\Roaming\npm\codex.CMD")
+    monkeypatch.delenv("RADAR_CODEX_BIN", raising=False)
+    monkeypatch.setenv("RADAR_DB", str(tmp_path / "radar.sqlite"))
+    calls = []
+
+    def fake_run(args, input=None, capture_output=None, text=None, timeout=None, check=None, **kwargs):
+        calls.append(list(args))
+        if args[1:3] == ["login", "status"]:
+            return _result(0, "Logged in using ChatGPT\n")
+        assert args[0] == "codex"
+        assert args[-1] == "-"
+        _write_last_message(args, VALID)
+        return _result(0, "")
+
+    monkeypatch.setattr("radar.llm_codex.subprocess.run", fake_run)
+    from radar.cli import main
+
+    assert main(["llm-check"]) == 0
+    assert calls[0] == ["codex", "login", "status"]
+    assert "codex.CMD" not in capsys.readouterr().out
+
+    settings = make_settings(monkeypatch, tmp_path, RADAR_CODEX_MODEL="modelo-de-prueba")
+    assert settings.codex_bin == "codex"
+
+
 def test_con_clave_de_api_no_se_elige_codex(tmp_path, monkeypatch):
     settings = make_settings(monkeypatch, tmp_path, OPENAI_API_KEY="sk-test", LLM_MODEL="gpt-prueba")
     assert settings.llm_provider == "openai"

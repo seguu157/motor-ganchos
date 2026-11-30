@@ -33,6 +33,8 @@ def _sin_schtasks(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _entorno_limpio(monkeypatch):
+    # El .env del PC no puede volver a meter variables que el test acaba de quitar.
+    monkeypatch.setattr("radar.config.load_dotenv", lambda: None)
     for key in (
         "APIFY_TOKEN",
         "OPENAI_API_KEY",
@@ -40,7 +42,9 @@ def _entorno_limpio(monkeypatch):
         "LLM_PROVIDER",
         "LLM_MODEL",
         "RADAR_LLM",
+        "RADAR_CODEX_BIN",
         "RADAR_CODEX_MODEL",
+        "RADAR_CODEX_TIMEOUT",
         "RADAR_LLM_DELAY_SECONDS",
         "TUBEALFRED_API_KEY",
         "APIFY_USD_PER_1000",
